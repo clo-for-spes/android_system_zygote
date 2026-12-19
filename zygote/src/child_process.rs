@@ -82,6 +82,11 @@ pub(crate) fn re_initialize(
     // Drop capabilities bounding set if requested
     if let Some(cap_bound) = spawn_params.cap_bound {
         for flag in cap_bound.complement().iter() {
+            // libcap probes the running kernel; newer capability constants may
+            // not exist on older kernels and querying them returns EINVAL.
+            if flag.bits().trailing_zeros() >= cap::cap_max_bits() as u32 {
+                continue;
+            }
             let cap = Capability::try_from(flag.bits().trailing_zeros()).unwrap();
             if cap::cap_within_bound(cap).expect("Failed to check capability bound") {
                 cap::cap_drop_bound(cap).expect("Failed to drop capability bound");
